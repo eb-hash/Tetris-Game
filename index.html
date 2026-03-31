@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tetris!</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d0d1a;
+      color: #fff;
+      font-family: 'Fredoka One', cursive, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      padding: 20px 10px;
+      user-select: none;
+    }
+
+    h1 {
+      font-size: 3rem;
+      letter-spacing: 4px;
+      margin-bottom: 16px;
+      background: linear-gradient(135deg, #ff4fcb, #ffde59, #4fffb0, #59cfff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: none;
+      filter: drop-shadow(0 0 12px rgba(255, 200, 80, 0.5));
+    }
+
+    #game-wrapper {
+      display: flex;
+      align-items: flex-start;
+      gap: 20px;
+    }
+
+    /* ---- Canvas ---- */
+    #canvas-container {
+      position: relative;
+    }
+
+    #gameCanvas {
+      display: block;
+      border: 3px solid #444;
+      border-radius: 6px;
+      background: #111122;
+      box-shadow: 0 0 30px rgba(100, 100, 255, 0.25);
+    }
+
+    /* Flash overlay for line-clear celebration */
+    #flash-overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: 6px;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(ellipse at center, rgba(255,255,100,0.55) 0%, rgba(255,120,50,0.3) 60%, transparent 100%);
+      transition: opacity 0.05s;
+    }
+    #flash-overlay.flash {
+      animation: flashAnim 0.45s ease-out forwards;
+    }
+    @keyframes flashAnim {
+      0%   { opacity: 1; }
+      60%  { opacity: 0.6; }
+      100% { opacity: 0; }
+    }
+
+    /* ---- Side panels ---- */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 130px;
+    }
+
+    .panel-box {
+      background: #1a1a2e;
+      border: 2px solid #333355;
+      border-radius: 12px;
+      padding: 12px 14px;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+    }
+
+    .panel-label {
+      font-size: 0.78rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #aaa;
+      margin-bottom: 6px;
+    }
+
+    .panel-value {
+      font-size: 2rem;
+      color: #ffde59;
+      line-height: 1;
+    }
+
+    #nextCanvas {
+      display: block;
+      margin: 0 auto;
+      margin-top: 4px;
+    }
+
+    /* ---- Controls hint ---- */
+    .controls-box {
+      background: #1a1a2e;
+      border: 2px solid #333355;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.72rem;
+      color: #bbb;
+      line-height: 1.8;
+      min-width: 130px;
+      text-align: left;
+    }
+    .controls-box .panel-label {
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .controls-box span.key {
+      display: inline-block;
+      background: #2e2e50;
+      border: 1px solid #555;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-size: 0.7rem;
+      color: #fff;
+      margin-right: 4px;
+      line-height: 1.5;
+    }
+
+    /* ---- Overlay screens ---- */
+    #overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: 6px;
+      background: rgba(10, 10, 26, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      backdrop-filter: blur(3px);
+    }
+    #overlay.hidden { display: none; }
+
+    #overlay h2 {
+      font-size: 2.2rem;
+      background: linear-gradient(135deg, #ff4fcb, #ffde59);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 8px rgba(255,180,50,0.6));
+    }
+
+    #overlay p {
+      font-size: 1rem;
+      color: #ccc;
+    }
+
+    .btn {
+      font-family: 'Fredoka One', cursive;
+      font-size: 1.2rem;
+      background: linear-gradient(135deg, #ff4fcb, #ff9f3f);
+      color: #fff;
+      border: none;
+      border-radius: 30px;
+      padding: 10px 32px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(255,80,160,0.4);
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+    .btn:hover {
+      transform: translateY(-2px) scale(1.04);
+      box-shadow: 0 6px 22px rgba(255,80,160,0.6);
+    }
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    /* ---- Responsive ---- */
+    @media (max-width: 540px) {
+      h1 { font-size: 2rem; }
+      #game-wrapper { gap: 10px; }
+      .side-panel { min-width: 90px; }
+      .panel-value { font-size: 1.5rem; }
+      .controls-box { font-size: 0.62rem; min-width: 90px; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>TETRIS!</h1>
+
+<div id="game-wrapper">
+
+  <!-- Left panel -->
+  <div class="side-panel">
+    <div class="panel-box">
+      <div class="panel-label">Score</div>
+      <div class="panel-value" id="scoreDisplay">0</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">Level</div>
+      <div class="panel-value" id="levelDisplay">1</div>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">Lines</div>
+      <div class="panel-value" id="linesDisplay">0</div>
+    </div>
+  </div>
+
+  <!-- Game canvas -->
+  <div id="canvas-container">
+    <canvas id="gameCanvas"></canvas>
+    <div id="flash-overlay"></div>
+
+    <!-- Overlay screen -->
+    <div id="overlay">
+      <h2 id="overlayTitle">TETRIS!</h2>
+      <p id="overlaySubtitle">Press Start to play</p>
+      <button class="btn" id="overlayBtn" onclick="handleOverlayBtn()">Start Game</button>
+    </div>
+  </div>
+
+  <!-- Right panel -->
+  <div class="side-panel">
+    <div class="panel-box">
+      <div class="panel-label">Next</div>
+      <canvas id="nextCanvas"></canvas>
+    </div>
+    <div class="panel-box">
+      <div class="panel-label">Best</div>
+      <div class="panel-value" id="bestDisplay">0</div>
+    </div>
+
+    <div class="controls-box">
+      <div class="panel-label">Controls</div>
+      <div><span class="key">←→</span> Move</div>
+      <div><span class="key">↑</span> Rotate</div>
+      <div><span class="key">↓</span> Soft drop</div>
+      <div><span class="key">Space</span> Hard drop</div>
+      <div><span class="key">P</span> Pause</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+//  CONSTANTS
+// ============================================================
+const COLS = 10;
+const ROWS = 20;
+const BLOCK = (() => {
+  // Dynamically pick block size so canvas fills ~420px tall on large screens
+  const maxH = Math.min(window.innerHeight * 0.78, 500);
+  return Math.floor(maxH / ROWS);
+})();
+
+const CANVAS_W = COLS * BLOCK;
+const CANVAS_H = ROWS * BLOCK;
+
+const NEXT_BLOCK = Math.floor(BLOCK * 0.75);
+const NEXT_SIZE = 4 * NEXT_BLOCK + 8; // 4 cells + padding
+
+const COLORS = {
+  I: '#00d4ff',
+  O: '#ffe600',
+  T: '#cc44ff',
+  S: '#44ff77',
+  Z: '#ff3355',
+  J: '#ff8800',
+  L: '#4488ff',
+};
+
+const GHOST_ALPHA = 0.22;
+
+// Tetromino shapes  [rotation0, rotation1, ...]
+// Each rotation is an array of [row, col] offsets from pivot
+const SHAPES = {
+  I: [
+    [[0,0],[0,1],[0,2],[0,3]],
+    [[0,2],[1,2],[2,2],[3,2]],
+    [[2,0],[2,1],[2,2],[2,3]],
+    [[0,1],[1,1],[2,1],[3,1]],
+  ],
+  O: [
+    [[0,0],[0,1],[1,0],[1,1]],
+    [[0,0],[0,1],[1,0],[1,1]],
+    [[0,0],[0,1],[1,0],[1,1]],
+    [[0,0],[0,1],[1,0],[1,1]],
+  ],
+  T: [
+    [[0,1],[1,0],[1,1],[1,2]],
+    [[0,1],[1,1],[1,2],[2,1]],
+    [[1,0],[1,1],[1,2],[2,1]],
+    [[0,1],[1,0],[1,1],[2,1]],
+  ],
+  S: [
+    [[0,1],[0,2],[1,0],[1,1]],
+    [[0,1],[1,1],[1,2],[2,2]],
+    [[1,1],[1,2],[2,0],[2,1]],
+    [[0,0],[1,0],[1,1],[2,1]],
+  ],
+  Z: [
+    [[0,0],[0,1],[1,1],[1,2]],
+    [[0,2],[1,1],[1,2],[2,1]],
+    [[1,0],[1,1],[2,1],[2,2]],
+    [[0,1],[1,0],[1,1],[2,0]],
+  ],
+  J: [
+    [[0,0],[1,0],[1,1],[1,2]],
+    [[0,1],[0,2],[1,1],[2,1]],
+    [[1,0],[1,1],[1,2],[2,2]],
+    [[0,1],[1,1],[2,0],[2,1]],
+  ],
+  L: [
+    [[0,2],[1,0],[1,1],[1,2]],
+    [[0,1],[1,1],[2,1],[2,2]],
+    [[1,0],[1,1],[1,2],[2,0]],
+    [[0,0],[0,1],[1,1],[2,1]],
+  ],
+};
+
+const PIECE_TYPES = Object.keys(SHAPES); // ['I','O','T','S','Z','J','L']
+
+// Score table for line clears
+const LINE_SCORES = [0, 100, 300, 500, 800];
+
+// Drop interval in ms per level (level 1..15+)
+function dropInterval(level) {
+  return Math.max(80, 700 - (level - 1) * 55);
+}
+
+// ============================================================
+//  CANVAS SETUP
+// ============================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = CANVAS_W;
+canvas.height = CANVAS_H;
+
+const nextCanvas = document.getElementById('nextCanvas');
+const nctx = nextCanvas.getContext('2d');
+nextCanvas.width = NEXT_SIZE;
+nextCanvas.height = NEXT_SIZE;
+
+// ============================================================
+//  GAME STATE
+// ============================================================
+let board = [];       // 2D array [row][col] = color string or null
+let current = null;   // { type, rotation, row, col }
+let nextType = null;
+let score = 0;
+let level = 1;
+let lines = 0;
+let best = parseInt(localStorage.getItem('tetris_best') || '0');
+let gameState = 'idle'; // 'idle' | 'playing' | 'paused' | 'gameover'
+let dropTimer = null;
+let lastDropTime = 0;
+let animFrameId = null;
+
+// ============================================================
+//  BOARD HELPERS
+// ============================================================
+function createBoard() {
+  return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+}
+
+function getBlocks(type, rotation, row, col) {
+  return SHAPES[type][rotation].map(([r, c]) => [r + row, c + col]);
+}
+
+function isValid(type, rotation, row, col) {
+  for (const [r, c] of getBlocks(type, rotation, row, col)) {
+    if (c < 0 || c >= COLS || r >= ROWS) return false;
+    if (r >= 0 && board[r][c]) return false;
+  }
+  return true;
+}
+
+function placePiece() {
+  const blocks = getBlocks(current.type, current.rotation, current.row, current.col);
+  for (const [r, c] of blocks) {
+    if (r >= 0) board[r][c] = COLORS[current.type];
+  }
+}
+
+function clearLines() {
+  let cleared = 0;
+  for (let r = ROWS - 1; r >= 0; r--) {
+    if (board[r].every(cell => cell !== null)) {
+      board.splice(r, 1);
+      board.unshift(Array(COLS).fill(null));
+      cleared++;
+      r++; // recheck same row index
+    }
+  }
+  return cleared;
+}
+
+function ghostRow() {
+  let gr = current.row;
+  while (isValid(current.type, current.rotation, gr + 1, current.col)) gr++;
+  return gr;
+}
+
+// ============================================================
+//  DRAWING
+// ============================================================
+function drawBlock(context, x, y, size, color, alpha = 1) {
+  context.save();
+  context.globalAlpha = alpha;
+
+  // Main fill
+  context.fillStyle = color;
+  context.fillRect(x + 1, y + 1, size - 2, size - 2);
+
+  // Highlight (top-left bevel)
+  context.fillStyle = 'rgba(255,255,255,0.35)';
+  context.fillRect(x + 1, y + 1, size - 2, 3);
+  context.fillRect(x + 1, y + 1, 3, size - 2);
+
+  // Shadow (bottom-right bevel)
+  context.fillStyle = 'rgba(0,0,0,0.35)';
+  context.fillRect(x + 1, y + size - 4, size - 2, 3);
+  context.fillRect(x + size - 4, y + 1, 3, size - 2);
+
+  context.restore();
+}
+
+function drawBoard() {
+  // Background grid
+  ctx.fillStyle = '#111122';
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 0.5;
+  for (let c = 0; c <= COLS; c++) {
+    ctx.beginPath(); ctx.moveTo(c * BLOCK, 0); ctx.lineTo(c * BLOCK, CANVAS_H); ctx.stroke();
+  }
+  for (let r = 0; r <= ROWS; r++) {
+    ctx.beginPath(); ctx.moveTo(0, r * BLOCK); ctx.lineTo(CANVAS_W, r * BLOCK); ctx.stroke();
+  }
+
+  // Placed blocks
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (board[r][c]) {
+        drawBlock(ctx, c * BLOCK, r * BLOCK, BLOCK, board[r][c]);
+      }
+    }
+  }
+}
+
+function drawGhost() {
+  if (!current) return;
+  const gr = ghostRow();
+  if (gr === current.row) return;
+  for (const [r, c] of getBlocks(current.type, current.rotation, gr, current.col)) {
+    if (r >= 0) {
+      drawBlock(ctx, c * BLOCK, r * BLOCK, BLOCK, COLORS[current.type], GHOST_ALPHA);
+    }
+  }
+}
+
+function drawCurrent() {
+  if (!current) return;
+  for (const [r, c] of getBlocks(current.type, current.rotation, current.row, current.col)) {
+    if (r >= 0) {
+      drawBlock(ctx, c * BLOCK, r * BLOCK, BLOCK, COLORS[current.type]);
+    }
+  }
+}
+
+function drawNext() {
+  nctx.fillStyle = '#1a1a2e';
+  nctx.fillRect(0, 0, NEXT_SIZE, NEXT_SIZE);
+
+  if (!nextType) return;
+
+  const blocks = SHAPES[nextType][0];
+  // Bounding box
+  const minR = Math.min(...blocks.map(b => b[0]));
+  const maxR = Math.max(...blocks.map(b => b[0]));
+  const minC = Math.min(...blocks.map(b => b[1]));
+  const maxC = Math.max(...blocks.map(b => b[1]));
+  const pieceH = (maxR - minR + 1) * NEXT_BLOCK;
+  const pieceW = (maxC - minC + 1) * NEXT_BLOCK;
+  const offsetX = Math.floor((NEXT_SIZE - pieceW) / 2) - minC * NEXT_BLOCK;
+  const offsetY = Math.floor((NEXT_SIZE - pieceH) / 2) - minR * NEXT_BLOCK;
+
+  for (const [r, c] of blocks) {
+    drawBlock(nctx, c * NEXT_BLOCK + offsetX, r * NEXT_BLOCK + offsetY, NEXT_BLOCK, COLORS[nextType]);
+  }
+}
+
+function drawFrame() {
+  drawBoard();
+  drawGhost();
+  drawCurrent();
+  drawNext();
+  updateUI();
+}
+
+// ============================================================
+//  UI
+// ============================================================
+function updateUI() {
+  document.getElementById('scoreDisplay').textContent = score;
+  document.getElementById('levelDisplay').textContent = level;
+  document.getElementById('linesDisplay').textContent = lines;
+  document.getElementById('bestDisplay').textContent = best;
+}
+
+function showOverlay(title, subtitle, btnText) {
+  const el = document.getElementById('overlay');
+  document.getElementById('overlayTitle').textContent = title;
+  document.getElementById('overlaySubtitle').textContent = subtitle;
+  document.getElementById('overlayBtn').textContent = btnText;
+  el.classList.remove('hidden');
+}
+
+function hideOverlay() {
+  document.getElementById('overlay').classList.add('hidden');
+}
+
+function flashLines() {
+  const fl = document.getElementById('flash-overlay');
+  fl.classList.remove('flash');
+  // Force reflow to restart animation
+  void fl.offsetWidth;
+  fl.classList.add('flash');
+}
+
+// ============================================================
+//  PIECE MANAGEMENT
+// ============================================================
+function randomType() {
+  return PIECE_TYPES[Math.floor(Math.random() * PIECE_TYPES.length)];
+}
+
+function spawnPiece() {
+  const type = nextType || randomType();
+  nextType = randomType();
+  current = {
+    type,
+    rotation: 0,
+    row: 0,
+    col: Math.floor((COLS - 4) / 2), // center-ish
+  };
+
+  // Adjust spawn so piece starts just above visible area for I/O etc.
+  // For most pieces, row 0 works; for I piece we keep row 0 too.
+  // Check immediate validity — if not valid, game over
+  if (!isValid(current.type, current.rotation, current.row, current.col)) {
+    gameOver();
+  }
+}
+
+// ============================================================
+//  MOVEMENT
+// ============================================================
+function moveLeft() {
+  if (isValid(current.type, current.rotation, current.row, current.col - 1)) {
+    current.col--;
+    drawFrame();
+  }
+}
+
+function moveRight() {
+  if (isValid(current.type, current.rotation, current.row, current.col + 1)) {
+    current.col++;
+    drawFrame();
+  }
+}
+
+function rotate() {
+  const next = (current.rotation + 1) % 4;
+  // Wall kick: try 0, -1, +1, -2, +2
+  const kicks = [0, -1, 1, -2, 2];
+  for (const kick of kicks) {
+    if (isValid(current.type, next, current.row, current.col + kick)) {
+      current.rotation = next;
+      current.col += kick;
+      drawFrame();
+      return;
+    }
+  }
+}
+
+function softDrop() {
+  if (isValid(current.type, current.rotation, current.row + 1, current.col)) {
+    current.row++;
+    score += 1;
+    drawFrame();
+  } else {
+    lockPiece();
+  }
+}
+
+function hardDrop() {
+  const gr = ghostRow();
+  const dist = gr - current.row;
+  current.row = gr;
+  score += dist * 2;
+  lockPiece();
+}
+
+function gravityDrop() {
+  if (isValid(current.type, current.rotation, current.row + 1, current.col)) {
+    current.row++;
+  } else {
+    lockPiece();
+  }
+}
+
+function lockPiece() {
+  placePiece();
+  const cleared = clearLines();
+  if (cleared > 0) {
+    score += LINE_SCORES[cleared] * level;
+    lines += cleared;
+    level = Math.floor(lines / 10) + 1;
+    flashLines();
+  }
+  if (score > best) {
+    best = score;
+    localStorage.setItem('tetris_best', best);
+  }
+  drawFrame();
+  spawnPiece();
+}
+
+// ============================================================
+//  GAME LOOP (requestAnimationFrame)
+// ============================================================
+function gameLoop(timestamp) {
+  if (gameState !== 'playing') return;
+
+  if (!lastDropTime) lastDropTime = timestamp;
+  const elapsed = timestamp - lastDropTime;
+
+  if (elapsed >= dropInterval(level)) {
+    lastDropTime = timestamp;
+    gravityDrop();
+    drawFrame();
+  }
+
+  animFrameId = requestAnimationFrame(gameLoop);
+}
+
+// ============================================================
+//  GAME CONTROL
+// ============================================================
+function startGame() {
+  board = createBoard();
+  score = 0;
+  level = 1;
+  lines = 0;
+  nextType = randomType();
+  current = null;
+
+  hideOverlay();
+  gameState = 'playing';
+  lastDropTime = 0;
+  spawnPiece();
+  drawFrame();
+
+  if (animFrameId) cancelAnimationFrame(animFrameId);
+  animFrameId = requestAnimationFrame(gameLoop);
+}
+
+function pauseGame() {
+  if (gameState === 'playing') {
+    gameState = 'paused';
+    cancelAnimationFrame(animFrameId);
+    showOverlay('PAUSED', 'Take a breather!', 'Resume');
+  } else if (gameState === 'paused') {
+    gameState = 'playing';
+    hideOverlay();
+    lastDropTime = 0;
+    animFrameId = requestAnimationFrame(gameLoop);
+  }
+}
+
+function gameOver() {
+  gameState = 'gameover';
+  cancelAnimationFrame(animFrameId);
+  // Small delay so player sees final state
+  setTimeout(() => {
+    showOverlay('GAME OVER', `Score: ${score}`, 'Play Again');
+  }, 300);
+}
+
+function handleOverlayBtn() {
+  if (gameState === 'idle' || gameState === 'gameover') {
+    startGame();
+  } else if (gameState === 'paused') {
+    pauseGame(); // resumes
+  }
+}
+
+// ============================================================
+//  KEYBOARD INPUT
+// ============================================================
+let downHeld = false;
+let downInterval = null;
+
+document.addEventListener('keydown', (e) => {
+  if (gameState !== 'playing' && e.key !== 'p' && e.key !== 'P') return;
+
+  switch (e.key) {
+    case 'ArrowLeft':
+      e.preventDefault();
+      moveLeft();
+      break;
+    case 'ArrowRight':
+      e.preventDefault();
+      moveRight();
+      break;
+    case 'ArrowUp':
+      e.preventDefault();
+      rotate();
+      break;
+    case 'ArrowDown':
+      e.preventDefault();
+      if (!downHeld) {
+        downHeld = true;
+        softDrop();
+        downInterval = setInterval(softDrop, 50);
+      }
+      break;
+    case ' ':
+      e.preventDefault();
+      hardDrop();
+      break;
+    case 'p':
+    case 'P':
+      pauseGame();
+      break;
+  }
+});
+
+document.addEventListener('keyup', (e) => {
+  if (e.key === 'ArrowDown') {
+    downHeld = false;
+    clearInterval(downInterval);
+    downInterval = null;
+  }
+});
+
+// ============================================================
+//  INITIAL RENDER
+// ============================================================
+board = createBoard();
+drawBoard();
+drawNext();
+updateUI();
+showOverlay('TETRIS!', 'Use arrow keys to play', 'Start Game');
+</script>
+</body>
+</html>
